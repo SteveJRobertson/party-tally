@@ -2,11 +2,15 @@
 
 import Link from "next/link";
 import { useGame } from "@/lib/client";
+import { useWakeLock } from "@/lib/wakeLock";
 import { HostView } from "./HostView";
 import { JoinView, PlayerView } from "./PlayerView";
 
 export function GameScreen({ code, joinUrl }: { code: string; joinUrl: string }) {
   const { game, identity, missing, offline, error, clearError, send, settle } = useGame(code);
+  const me = game?.players.find((p) => p.id === identity?.playerId);
+  const takingPart = Boolean(identity?.hostToken || me);
+  useWakeLock(takingPart && game !== null && game.phase !== "finished");
 
   if (missing) {
     return (
@@ -27,7 +31,6 @@ export function GameScreen({ code, joinUrl }: { code: string; joinUrl: string })
     );
   }
 
-  const me = game.players.find((p) => p.id === identity.playerId);
   return (
     <main className="game">
       {identity.hostToken ? (

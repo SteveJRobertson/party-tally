@@ -12,6 +12,8 @@ Keep score for party games. The host sets up the game, and everyone else scans a
 
 The browser that creates a game is its host. Games are deleted 48 hours after the last change.
 
+Screens stay on for the host and players until the game ends, where the browser supports it.
+
 ## Install it as an app
 
 Party Tally is a progressive web app. In Chrome or Edge, use **Install the app** on the start page. On iPhone and iPad, use Share, then **Add to Home Screen**.
