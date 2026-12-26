@@ -10,7 +10,15 @@ Keep score for party games. The host sets up the game, and everyone else scans a
 - Counting up, the highest score wins by default. Counting down, the lowest does. The host can swap either, for games like Hearts or games with lives.
 - The host can reopen the last round to fix a mistake, even after the game has ended.
 
-The browser that creates a game is its host. Games are deleted 48 hours after the last change.
+The browser that creates a game is its host. So the game survives a dead phone:
+
+- A host can make any player on their own phone a host too.
+- **Run this game from another phone** gives a private link with full host controls.
+- If no host has been connected for two minutes, any player on their own phone can take over.
+
+When the host creates another game, the TV switches to it and players get a link to join.
+
+Games are deleted 48 hours after the last change.
 
 Screens stay on for the host and players until the game ends, where the browser supports it.
 

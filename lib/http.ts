@@ -15,6 +15,10 @@ export async function respond(handler: () => Promise<Response>): Promise<Respons
   }
 }
 
+export function bearerToken(request: Request): string | null {
+  return request.headers.get("authorization")?.replace(/^Bearer /, "") || null;
+}
+
 export async function readBody(request: Request): Promise<unknown> {
   const text = await request.text();
   if (text.length > 2_000) throw new GameError("Request too large.", 413);

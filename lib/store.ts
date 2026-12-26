@@ -1,8 +1,10 @@
-import { applyAction, createGame, GameError, type Action, type Game, type Result, type Settings } from "./game";
+import { applyAction, createGame, GameError, isHostToken, type Action, type Game, type Result, type Settings } from "./game";
 
 /** Games are deleted two days after the last change. */
 const TTL_SECONDS = 60 * 60 * 48;
 const MAX_ATTEMPTS = 20;
+/** Hosts check in every 45 seconds, so this allows for a missed one. */
+const HOST_PRESENT_SECONDS = 120;
 /** No vowels or lookalikes, so codes are easy to read out and never spell a word. */
 const CODE_LETTERS = "BCDFGHJKMNPQRSTVWXZ";
 
@@ -11,6 +13,8 @@ interface Backend {
   create(key: string, value: string): Promise<boolean>;
   /** Writes only if the stored value is still `expected`. */
   swap(key: string, expected: string, value: string): Promise<boolean>;
+  /** Sets a flag that clears itself after `seconds`. */
+  flag(key: string, seconds: number): Promise<void>;
 }
 
 const SWAP_SCRIPT = `
@@ -37,6 +41,7 @@ function redisBackend(url: string, token: string): Backend {
     create: async (key, value) => (await run("SET", key, value, "NX", "EX", TTL_SECONDS)) === "OK",
     swap: async (key, expected, value) =>
       (await run("EVAL", SWAP_SCRIPT, 1, key, expected, value, TTL_SECONDS)) === 1,
+    flag: async (key, seconds) => void (await run("SET", key, "1", "EX", seconds)),
   };
 }
 
@@ -48,6 +53,10 @@ function memoryBackend(): Backend {
     get: async (key) => games.get(key) ?? null,
     create: async (key, value) => !games.has(key) && Boolean(games.set(key, value)),
     swap: async (key, expected, value) => games.get(key) === expected && Boolean(games.set(key, value)),
+    flag: async (key, seconds) => {
+      games.set(key, "1");
+      setTimeout(() => games.delete(key), seconds * 1_000).unref();
+    },
   };
 }
 
@@ -66,6 +75,7 @@ function backend(): Backend {
 }
 
 const keyFor = (code: string) => `party-tally:${code}`;
+const presenceKey = (code: string) => `${keyFor(code)}:host`;
 const notFound = () =>
   new GameError("No game found with that code. It may have expired.", 404);
 
@@ -90,15 +100,23 @@ export async function readGame(code: string): Promise<Game> {
   return JSON.parse(raw) as Game;
 }
 
+/** Records that a host is connected. Throws if the token isn't a host's. */
+export async function markHostPresent(code: string, token: string | null): Promise<void> {
+  if (!isHostToken(await readGame(code), token)) throw new GameError("You're not a host of this game.", 403);
+  await backend().flag(presenceKey(code), HOST_PRESENT_SECONDS);
+}
+
 /** Retries when another phone saves first, so simultaneous scores are never lost. */
 export async function updateGame(code: string, action: Action, token: string | null): Promise<Result> {
   const store = backend();
+  const hostAway = action.type === "takeOver" && (await store.get(presenceKey(code))) === null;
   for (let i = 0; i < MAX_ATTEMPTS; i++) {
     const raw = await store.get(keyFor(code));
     if (!raw) throw notFound();
     const result = applyAction(JSON.parse(raw) as Game, action, {
       token,
       newId: () => crypto.randomUUID(),
+      hostAway,
     });
     if (await store.swap(keyFor(code), raw, JSON.stringify(result.game))) return result;
     await new Promise((resolve) => setTimeout(resolve, Math.random() * 40 * (i + 1)));

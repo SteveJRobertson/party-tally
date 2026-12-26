@@ -6,6 +6,8 @@ import { describeRules, joinNames, ordinal } from "./text";
 export interface Board {
   version: number;
   phase: PublicGame["phase"];
+  /** The host's next game, for the TV to switch to. */
+  next: string | null;
   title: string;
   subtitle: string;
   rows: { id: string; name: string; note: string; total: number; colour: string; progress: number }[];
@@ -33,6 +35,7 @@ export function toBoard(game: PublicGame): Board {
   return {
     version: game.version,
     phase: game.phase,
+    next: game.nextCode ?? null,
     title,
     subtitle,
     rows: ranked.map(({ player, total, rank }) => ({

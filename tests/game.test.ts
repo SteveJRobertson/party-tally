@@ -139,3 +139,46 @@ it("rejects bad settings", () => {
     expect(() => parseSettings({ ...up, target })).toThrow(/whole number/);
   }
 });
+
+describe("hosts", () => {
+  const joined = () => {
+    const { game, identity } = act(setup(up, "Ann"), { type: "join", name: "Ben" }, null);
+    return { game, ben: identity! };
+  };
+  const record: Action = { type: "recordRound", round: 0 };
+
+  it("lets a host share and withdraw hosting", () => {
+    const { game, ben } = joined();
+    const shared = act(game, { type: "setHost", playerId: ben.playerId, host: true }).game;
+    expect(act(shared, record, ben.token).game.rounds).toHaveLength(1);
+    expect(act(shared, record).game.rounds).toHaveLength(1);
+    const withdrawn = act(shared, { type: "setHost", playerId: ben.playerId, host: false }).game;
+    expect(() => act(withdrawn, record, ben.token)).toThrow(/Only the host/);
+  });
+
+  it("doesn't let players promote themselves, or hosts be players without a phone", () => {
+    const { game, ben } = joined();
+    const promote: Action = { type: "setHost", playerId: ben.playerId, host: true };
+    expect(() => act(game, promote, ben.token)).toThrow(/Only the host/);
+    expect(() => act(game, { ...promote, playerId: game.players[0]!.id })).toThrow(/join on their phone/);
+  });
+
+  it("lets a player take over only while the host is away", () => {
+    const { game, ben } = joined();
+    const takeOver = (token: string | null, hostAway: boolean) =>
+      applyAction(game, { type: "takeOver" }, { token, hostAway, newId: () => "x" }).game;
+    expect(() => takeOver(ben.token, false)).toThrow(/still connected/);
+    expect(() => takeOver("stranger", true)).toThrow(/Join the game/);
+    expect(() => takeOver(null, true)).toThrow(/Join the game/);
+    expect(act(takeOver(ben.token, true), record, ben.token).game.rounds).toHaveLength(1);
+  });
+
+  it("points a finished game at the next one until it is played again", () => {
+    const finished = playRound(setup(up, "Ann"), 50);
+    const linked = act(finished, { type: "followOn", code: "NEXT" }).game;
+    expect(linked.nextCode).toBe("NEXT");
+    expect(act(linked, { type: "playAgain" }).game.nextCode).toBeUndefined();
+    expect(() => act(finished, { type: "followOn", code: "TEST" })).toThrow(/game code/);
+    expect(() => act(finished, { type: "followOn", code: "NEXT" }, "stranger")).toThrow(/Only the host/);
+  });
+});

@@ -18,6 +18,8 @@ export interface Player {
   colour: number;
   /** Set once somebody has joined as this player on their own phone. */
   token: string | null;
+  /** Can run the game as well as play. Missing on games saved before this existed. */
+  host?: boolean;
 }
 
 export type Scores = Record<string, number>;
@@ -33,9 +35,11 @@ export interface Game {
   rounds: Scores[];
   /** Scores entered for the round in progress. */
   entries: Scores;
+  /** The host's next game, so TVs and players can follow them to it. */
+  nextCode?: string;
 }
 
-export type PublicPlayer = Omit<Player, "token"> & { joined: boolean };
+export type PublicPlayer = Omit<Player, "token" | "host"> & { joined: boolean; host: boolean };
 export type PublicGame = Omit<Game, "hostToken" | "players"> & {
   players: PublicPlayer[];
 };
@@ -50,12 +54,16 @@ export type Action =
   | { type: "enterScore"; playerId: string; round: number; score: number | null }
   | { type: "recordRound"; round: number }
   | { type: "undoRound"; round: number }
-  | { type: "playAgain" };
+  | { type: "playAgain" }
+  | { type: "setHost"; playerId: string; host: boolean }
+  | { type: "takeOver" }
+  | { type: "followOn"; code: string };
 
 export const MAX_PLAYERS = 20;
 export const MAX_NAME = 20;
 export const MAX_SCORE = 99_999;
 export const MAX_ROUNDS = 200;
+export const CODE_PATTERN = /^[A-Z]{4}$/;
 
 export class GameError extends Error {
   constructor(
@@ -137,7 +145,11 @@ export function toPublic(game: Game): PublicGame {
   const { hostToken: _hostToken, players, ...rest } = game;
   return {
     ...rest,
-    players: players.map(({ token, ...player }) => ({ ...player, joined: token !== null })),
+    players: players.map(({ token, host, ...player }) => ({
+      ...player,
+      joined: token !== null,
+      host: Boolean(host),
+    })),
   };
 }
 
@@ -168,6 +180,8 @@ export interface Context {
   token: string | null;
   /** Makes ids and tokens. Passed in so the rules stay deterministic in tests. */
   newId: () => string;
+  /** True when no host has been connected for a while. */
+  hostAway?: boolean;
 }
 
 export interface Result {
@@ -176,9 +190,14 @@ export interface Result {
   identity?: { playerId: string; token: string };
 }
 
+export function isHostToken(game: Game, token: string | null): boolean {
+  if (token === null) return false;
+  return token === game.hostToken || game.players.some((p) => p.host === true && p.token === token);
+}
+
 /** Applies one action and returns the next state. Throws GameError if it isn't allowed. */
 export function applyAction(game: Game, action: Action, ctx: Context): Result {
-  const isHost = ctx.token !== null && ctx.token === game.hostToken;
+  const isHost = isHostToken(game, ctx.token);
   const requireHost = () => {
     if (!isHost) throw new GameError("Only the host can do that.", 403);
   };
@@ -197,6 +216,8 @@ export function applyAction(game: Game, action: Action, ctx: Context): Result {
     ...changes,
     version: game.version + 1,
   });
+  const withHost = (id: string, host: boolean) =>
+    game.players.map((p) => (p.id === id ? { ...p, host } : p));
   const addPlayer = (input: unknown, token: string | null): Player => {
     requirePhase("lobby", "playing");
     if (game.players.length >= MAX_PLAYERS) {
@@ -260,7 +281,7 @@ export function applyAction(game: Game, action: Action, ctx: Context): Result {
       requireHost();
       requirePhase("lobby");
       if (game.players.length === 0) throw new GameError("Add a player first.");
-      return { game: next({ phase: "playing", rounds: [], entries: {} }) };
+      return { game: next({ phase: "playing", rounds: [], entries: {}, nextCode: undefined }) };
     }
 
     case "enterScore": {
@@ -292,7 +313,11 @@ export function applyAction(game: Game, action: Action, ctx: Context): Result {
       const scores = Object.fromEntries(
         game.players.map(({ id }) => [id, game.entries[id] ?? 0]),
       );
-      const recorded = next({ rounds: [...game.rounds, scores], entries: {} });
+      const recorded = next({
+        rounds: [...game.rounds, scores],
+        entries: {},
+        nextCode: undefined,
+      });
       return { game: { ...recorded, phase: isOver(recorded) ? "finished" : "playing" } };
     }
 
@@ -303,13 +328,44 @@ export function applyAction(game: Game, action: Action, ctx: Context): Result {
       if (!last || action.round !== game.rounds.length) {
         throw new GameError("That round has already been reopened.", 409);
       }
-      return { game: next({ phase: "playing", rounds: game.rounds.slice(0, -1), entries: last }) };
+      return {
+        game: next({
+          phase: "playing",
+          rounds: game.rounds.slice(0, -1),
+          entries: last,
+          nextCode: undefined,
+        }),
+      };
     }
 
     case "playAgain": {
       requireHost();
       requirePhase("finished");
-      return { game: next({ phase: "lobby", rounds: [], entries: {} }) };
+      return { game: next({ phase: "lobby", rounds: [], entries: {}, nextCode: undefined }) };
+    }
+
+    case "setHost": {
+      requireHost();
+      const player = findPlayer(action.playerId);
+      if (!player.token) throw new GameError(`${player.name} needs to join on their phone first.`);
+      return { game: next({ players: withHost(player.id, action.host === true) }) };
+    }
+
+    case "takeOver": {
+      const player = game.players.find((p) => p.token !== null && p.token === ctx.token);
+      if (!player) throw new GameError("Join the game first.", 403);
+      if (!ctx.hostAway) {
+        throw new GameError("The host is still connected. Ask them to make you a host.", 409);
+      }
+      return { game: next({ players: withHost(player.id, true) }) };
+    }
+
+    case "followOn": {
+      requireHost();
+      if (!CODE_PATTERN.test(action.code) || action.code === game.code) {
+        throw new GameError("That isn't a game code.");
+      }
+      return { game: next({ nextCode: action.code }) };
     }
 
     default:

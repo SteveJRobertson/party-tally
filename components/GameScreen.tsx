@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useGame } from "@/lib/client";
+import { hostLink, useGame } from "@/lib/client";
 import { useWakeLock } from "@/lib/wakeLock";
 import { HostView } from "./HostView";
 import { JoinView, PlayerView } from "./PlayerView";
 
 export function GameScreen({ code, joinUrl }: { code: string; joinUrl: string }) {
-  const { game, identity, missing, offline, error, clearError, send, settle } = useGame(code);
+  const { game, identity, isHost, missing, offline, error, clearError, send, settle } = useGame(code);
   const me = game?.players.find((p) => p.id === identity?.playerId);
-  const takingPart = Boolean(identity?.hostToken || me);
+  const takingPart = isHost || me !== undefined;
   useWakeLock(takingPart && game !== null && game.phase !== "finished");
 
   if (missing) {
@@ -33,8 +33,19 @@ export function GameScreen({ code, joinUrl }: { code: string; joinUrl: string })
 
   return (
     <main className="game">
-      {identity.hostToken ? (
-        <HostView game={game} joinUrl={joinUrl} send={send} settle={settle} />
+      {!isHost && game.nextCode && (
+        <p className="next-game">
+          The host has started a new game. <Link href={`/g/${game.nextCode}`}>Join game {game.nextCode}</Link>
+        </p>
+      )}
+      {isHost ? (
+        <HostView
+          game={game}
+          joinUrl={joinUrl}
+          backupUrl={identity.hostToken ? hostLink(joinUrl, identity.hostToken) : null}
+          send={send}
+          settle={settle}
+        />
       ) : me ? (
         <PlayerView game={game} send={send} me={me} />
       ) : (

@@ -17,18 +17,18 @@ export function NameForm({
   send: Send;
 }) {
   const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   return (
     <form
       className="name-form"
       onSubmit={async (event) => {
         event.preventDefault();
-        if (busy) return;
-        setBusy(true);
-        if (await send({ type, name })) setName("");
-        setBusy(false);
-        input.current?.focus();
+        // Clear and refocus straight away, not after saving. Phones only keep the keyboard
+        // open during the tap itself, and the next name may already be being typed.
+        const entered = name;
+        setName("");
+        if (type === "addPlayer") input.current?.focus();
+        if (!(await send({ type, name: entered }))) setName((current) => current || entered);
       }}
     >
       <label htmlFor={`name-${type}`}>{label}</label>
@@ -41,10 +41,11 @@ export function NameForm({
           maxLength={MAX_NAME}
           autoComplete="off"
           autoCapitalize="words"
-          enterKeyHint="done"
+          enterKeyHint={type === "addPlayer" ? "enter" : "go"}
           onChange={(event) => setName(event.target.value)}
         />
-        <button className="button" disabled={busy}>
+        {/* Pressing the button must not take focus from the name, or the keyboard closes. */}
+        <button className="button" onMouseDown={(event) => event.preventDefault()}>
           {button}
         </button>
       </div>

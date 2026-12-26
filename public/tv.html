@@ -128,6 +128,7 @@ button { padding: 0.6em 1.2em; border: 0; background: #ffc53d; color: #0f2620; f
 
   function open(next) {
     code = next;
+    history.replaceState(null, "", "/tv/" + code);
     version = "";
     last = null;
     rows = {};
@@ -172,6 +173,8 @@ button { padding: 0.6em 1.2em; border: 0; background: #ffc53d; color: #0f2620; f
   }
 
   function render(board) {
+    // The host has started another game, so follow them to it.
+    if (board.next) return open(board.next);
     last = board;
     version = board.version;
     $("board").className = board.phase;
@@ -233,7 +236,6 @@ button { padding: 0.6em 1.2em; border: 0; background: #ffc53d; color: #0f2620; f
     var typed = $("code").value;
     if (!/^[A-Z]{4}$/.test(typed)) return showForm("Codes are four letters, like BKTM.");
     $("code").blur();
-    history.replaceState(null, "", "/tv/" + typed);
     fillScreen();
     open(typed);
   });

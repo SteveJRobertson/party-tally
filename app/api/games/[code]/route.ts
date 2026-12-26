@@ -1,5 +1,5 @@
 import { toPublic, type Action } from "@/lib/game";
-import { readBody, respond } from "@/lib/http";
+import { bearerToken, readBody, respond } from "@/lib/http";
 import { readGame, updateGame } from "@/lib/store";
 
 type Params = { params: Promise<{ code: string }> };
@@ -15,9 +15,8 @@ export async function GET(request: Request, { params }: Params) {
 
 export async function POST(request: Request, { params }: Params) {
   return respond(async () => {
-    const token = request.headers.get("authorization")?.replace(/^Bearer /, "") || null;
     const action = (await readBody(request)) as Action;
-    const { game, identity } = await updateGame((await params).code.toUpperCase(), action, token);
+    const { game, identity } = await updateGame((await params).code.toUpperCase(), action, bearerToken(request));
     return Response.json({ game: toPublic(game), identity });
   });
 }

@@ -11,6 +11,7 @@ export interface Identity {
 
 const ACTIVE_POLL_MS = 1_500;
 const IDLE_POLL_MS = 3_000;
+const PRESENCE_MS = 45_000;
 const LAST_GAME = "party-tally:last";
 const identityKey = (code: string) => `party-tally:game:${code}`;
 
@@ -51,6 +52,19 @@ export function saveIdentity(code: string, identity: Identity) {
   write(LAST_GAME, code);
 }
 
+/** Private host links carry their key after the #, which browsers never send to the server. */
+const HOST_HASH = "#host=";
+export const hostLink = (joinUrl: string, hostToken: string) => `${joinUrl}${HOST_HASH}${hostToken}`;
+
+function openIdentity(code: string): Identity {
+  const saved = loadIdentity(code);
+  if (!location.hash.startsWith(HOST_HASH)) return saved;
+  const identity = { ...saved, hostToken: location.hash.slice(HOST_HASH.length) };
+  saveIdentity(code, identity);
+  history.replaceState(history.state, "", location.pathname);
+  return identity;
+}
+
 export const lastGame = () => read(LAST_GAME);
 
 async function request<T>(url: string, init?: RequestInit): Promise<T | null> {
@@ -69,9 +83,12 @@ async function request<T>(url: string, init?: RequestInit): Promise<T | null> {
 }
 
 export async function createGame(settings: Settings): Promise<string> {
+  const code = lastGame();
+  const saved = code ? loadIdentity(code) : {};
+  const token = saved.hostToken ?? saved.token;
   const body = await request<{ game: PublicGame; hostToken: string }>("/api/games", {
     method: "POST",
-    body: JSON.stringify(settings),
+    body: JSON.stringify({ ...settings, previous: code && token ? { code, token } : undefined }),
   });
   saveIdentity(body!.game.code, { hostToken: body!.hostToken });
   return body!.game.code;
@@ -96,7 +113,39 @@ export function useGame(code: string) {
     setGame(next);
   }, []);
 
-  useEffect(() => setIdentity(loadIdentity(code)), [code]);
+  useEffect(() => setIdentity(openIdentity(code)), [code]);
+
+  const isHost = Boolean(
+    identity?.hostToken || game?.players.some((p) => p.host && p.id === identity?.playerId),
+  );
+  useEffect(() => {
+    if (!isHost) return;
+    const checkIn = async () => {
+      if (document.visibilityState !== "visible") return;
+      const saved = loadIdentity(code);
+      try {
+        await request(`/api/games/${code}/presence`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${saved.hostToken ?? saved.token}` },
+        });
+      } catch (cause) {
+        // A mistyped or out-of-date host link. Carry on as an ordinary player.
+        if ((cause as RequestError).status === 403 && saved.hostToken) {
+          const { hostToken: _wrong, ...rest } = saved;
+          saveIdentity(code, rest);
+          setIdentity(rest);
+          setError("That host link doesn’t work for this game.");
+        }
+      }
+    };
+    void checkIn();
+    const timer = setInterval(checkIn, PRESENCE_MS);
+    document.addEventListener("visibilitychange", checkIn);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", checkIn);
+    };
+  }, [code, isHost]);
 
   useEffect(() => {
     let stopped = false;
@@ -174,5 +223,5 @@ export function useGame(code: string) {
     return latest.current;
   }, []);
 
-  return { game, identity, missing, offline, error, clearError: () => setError(null), send, settle };
+  return { game, identity, isHost, missing, offline, error, clearError: () => setError(null), send, settle };
 }

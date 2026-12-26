@@ -11,5 +11,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function GamePage({ params }: Props) {
   const code = (await params).code.toUpperCase();
-  return <GameScreen code={code} joinUrl={`${publicOrigin(await headers())}/g/${code}`} />;
+  return <GameScreen key={code} code={code} joinUrl={`${publicOrigin(await headers())}/g/${code}`} />;
 }

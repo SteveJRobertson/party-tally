@@ -7,6 +7,7 @@ import { colourOf } from "@/lib/palette";
 import { describeRules, joinNames } from "@/lib/text";
 import { Band } from "./Band";
 import { Dialog } from "./Dialog";
+import { HostLink } from "./HostLink";
 import { JoinCode } from "./JoinCode";
 import { NameForm } from "./NameForm";
 import { Results } from "./Results";
@@ -17,6 +18,8 @@ import { SettingsFields, toDraft, toSettings } from "./SettingsFields";
 interface Props {
   game: PublicGame;
   joinUrl: string;
+  /** Only the phone that holds the original host key can share it. */
+  backupUrl: string | null;
   send: Send;
   settle: () => Promise<PublicGame | null>;
 }
@@ -27,7 +30,7 @@ export function HostView(props: Props) {
   return <Scoring {...props} />;
 }
 
-function PlayerManager({ game, send }: Pick<Props, "game" | "send">) {
+function PlayerManager({ game, send, backupUrl }: Pick<Props, "game" | "send" | "backupUrl">) {
   const [removing, setRemoving] = useState<PublicPlayer | null>(null);
   const remove = (player: PublicPlayer) => void send({ type: "removePlayer", playerId: player.id });
   return (
@@ -37,8 +40,20 @@ function PlayerManager({ game, send }: Pick<Props, "game" | "send">) {
         {game.players.map((player) => (
           <li key={player.id}>
             <i style={{ background: colourOf(player) }} />
-            <strong>{player.name}</strong>
-            {player.joined && <span>On their phone</span>}
+            <div>
+              <strong>{player.name}</strong>
+              {player.joined && <span>{player.host ? "Can host" : "On their phone"}</span>}
+            </div>
+            {player.joined && (
+              <button
+                type="button"
+                className="link"
+                aria-label={player.host ? `Stop ${player.name} hosting` : `Make ${player.name} a host`}
+                onClick={() => void send({ type: "setHost", playerId: player.id, host: !player.host })}
+              >
+                {player.host ? "Stop hosting" : "Make host"}
+              </button>
+            )}
             <button
               type="button"
               className="link"
@@ -50,6 +65,7 @@ function PlayerManager({ game, send }: Pick<Props, "game" | "send">) {
           </li>
         ))}
       </ul>
+      {backupUrl && <HostLink url={backupUrl} />}
       {removing && (
         <Dialog
           title={`Remove ${removing.name}?`}
@@ -64,7 +80,7 @@ function PlayerManager({ game, send }: Pick<Props, "game" | "send">) {
   );
 }
 
-function Lobby({ game, joinUrl, send }: Props) {
+function Lobby({ game, joinUrl, backupUrl, send }: Props) {
   const [draft, setDraft] = useState<ReturnType<typeof toDraft> | null>(null);
   const count = game.players.length;
   return (
@@ -72,7 +88,7 @@ function Lobby({ game, joinUrl, send }: Props) {
       <JoinCode url={joinUrl} code={game.code} />
       <div className="lobby-side">
         <h1>Who’s playing?</h1>
-        <PlayerManager game={game} send={send} />
+        <PlayerManager game={game} send={send} backupUrl={backupUrl} />
         {draft ? (
           <form
             className="settings"
@@ -109,7 +125,7 @@ function Lobby({ game, joinUrl, send }: Props) {
   );
 }
 
-function Scoring({ game, joinUrl, send, settle }: Props) {
+function Scoring({ game, joinUrl, backupUrl, send, settle }: Props) {
   const [showCode, setShowCode] = useState(false);
   const [missing, setMissing] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -171,8 +187,8 @@ function Scoring({ game, joinUrl, send, settle }: Props) {
       <div className="column">
         <Rounds game={game} />
         <details className="panel">
-          <summary>Add or remove players</summary>
-          <PlayerManager game={game} send={send} />
+          <summary>Players and hosts</summary>
+          <PlayerManager game={game} send={send} backupUrl={backupUrl} />
         </details>
       </div>
       <div className="action-bar">

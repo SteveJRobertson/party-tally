@@ -83,8 +83,13 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .players ul { margin-top: 0.75rem; }
 .players li { display: flex; align-items: center; gap: 0.75rem; min-height: 3.25rem; border-bottom: 1px solid var(--baize-line); }
 .players i { width: 1.25rem; height: 1.25rem; flex: none; }
-.players li strong { flex: 1; }
-.players li span { font-size: 0.9375rem; text-align: right; }
+.players li { padding-block: 0.3rem; }
+.players li div { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.players li span { font-size: 0.9375rem; }
+.players .link { flex: none; }
+.players ul + .link { margin: 0.6rem 0 0 -0.25rem; }
+.host-qr svg { display: block; width: min(100%, 16rem); height: auto; margin: 0.75rem auto; }
+dialog [role="status"] { min-height: 1.5em; margin-top: 0.75rem; }
 .rules { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 
 @media (min-width: 52rem) {
@@ -129,6 +134,8 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .panel { border-bottom: 1px solid var(--baize-line); }
 .panel summary { padding: 0.9rem 0; font-weight: 700; cursor: pointer; }
 .panel > .players { padding-bottom: 1.25rem; }
+.panel > .button { margin: 0.9rem 0 1.25rem; }
+.next-game { padding: 1rem var(--gutter); background: var(--marigold); color: var(--ink); font-weight: 700; }
 .table-scroll { overflow-x: auto; padding-bottom: 1.25rem; }
 table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 0.45rem 0.9rem; text-align: right; white-space: nowrap; }

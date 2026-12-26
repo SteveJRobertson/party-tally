@@ -50,6 +50,7 @@ export function PlayerView({ game, send, me }: Props & { me: PublicPlayer }) {
     return (
       <Results game={game}>
         <p>Stay on this page. If the host plays again, you’re already in.</p>
+        <TakeOver send={send} />
       </Results>
     );
   }
@@ -73,8 +74,21 @@ export function PlayerView({ game, send, me }: Props & { me: PublicPlayer }) {
       <Standings game={game} skip={me.id} />
       <div className="column">
         <Rounds game={game} />
+        <TakeOver send={send} />
       </div>
     </>
+  );
+}
+
+function TakeOver({ send }: { send: Send }) {
+  return (
+    <details className="panel">
+      <summary>Host’s phone stopped working?</summary>
+      <p>Once the host has been gone for two minutes, you can run the game from this phone. All the scores are safe.</p>
+      <button type="button" className="button button-outline" onClick={() => void send({ type: "takeOver" })}>
+        Take over as host
+      </button>
+    </details>
   );
 }
 
