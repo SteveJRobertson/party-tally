@@ -82,13 +82,14 @@ async function request<T>(url: string, init?: RequestInit): Promise<T | null> {
   return body;
 }
 
-export async function createGame(settings: Settings): Promise<string> {
+/** Throws a RequestError with status 401 when a host passcode is needed. */
+export async function createGame(settings: Settings, passcode?: string): Promise<string> {
   const code = lastGame();
   const saved = code ? loadIdentity(code) : {};
   const token = saved.hostToken ?? saved.token;
   const body = await request<{ game: PublicGame; hostToken: string }>("/api/games", {
     method: "POST",
-    body: JSON.stringify({ ...settings, previous: code && token ? { code, token } : undefined }),
+    body: JSON.stringify({ ...settings, passcode, previous: code && token ? { code, token } : undefined }),
   });
   saveIdentity(body!.game.code, { hostToken: body!.hostToken });
   return body!.game.code;
@@ -163,7 +164,7 @@ export function useGame(code: string) {
         } catch (cause) {
           if (stopped) return;
           const { status, message } = cause as RequestError;
-          if (status === 404 || (status === 503 && !latest.current)) {
+          if (status === 404 || ((status === 503 || status === 429) && !latest.current)) {
             setMissing(message);
             return;
           }

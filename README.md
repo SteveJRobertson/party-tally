@@ -42,6 +42,14 @@ It needs a connection to keep score. Opened offline, it shows a page saying so. 
 
 Without a database the deployed app shows a message instead of losing scores.
 
+## Limit who can start games
+
+Set a `HOST_PASSCODE` environment variable and redeploy. Anyone creating a game is then asked for it once per browser. Players never need it: they join with a QR code or game code as usual. Without the variable, anyone can create games.
+
+Changing the passcode means every host has to enter the new one. Games already running carry on.
+
+Ten wrong passcodes, or fifty wrong game codes, from one network in 15 minutes block it from trying more until the time is up.
+
 ## Run it locally
 
 ```sh

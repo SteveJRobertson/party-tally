@@ -149,7 +149,7 @@ button { padding: 0.6em 1.2em; border: 0; background: #ffc53d; color: #0f2620; f
     fetch("/api/games/" + asked + "/board?version=" + version)
       .then(function (response) {
         if (asked !== code) return;
-        if (response.status === 404 || (response.status === 503 && !last)) {
+        if (response.status === 404 || ((response.status === 503 || response.status === 429) && !last)) {
           return response.json().then(function (body) { showForm(body.error); });
         }
         if (response.status !== 200 && response.status !== 204) throw new Error("Unexpected reply");
