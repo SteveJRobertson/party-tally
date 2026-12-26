@@ -14,6 +14,12 @@ The browser that creates a game is its host. Games are deleted 48 hours after th
 
 Screens stay on for the host and players until the game ends, where the browser supports it.
 
+## Show the scores on a TV
+
+Open the site in the TV's web browser and type the game's four-letter code. TVs are sent to `/tv`, a view-only scoreboard that updates by itself.
+
+TV browsers are old: a 2019 Samsung runs Chromium 63, which can't run Next.js. So `public/tv.html` is one plain file with no framework or build step. **Keep its JavaScript to ES2017 and its CSS to what Chrome 63 supports**; `tests/tv.test.ts` checks the script. The wording and standings come ready-made from `lib/board.ts`.
+
 ## Install it as an app
 
 Party Tally is a progressive web app. In Chrome or Edge, use **Install the app** on the start page. On iPhone and iPad, use Share, then **Add to Home Screen**.

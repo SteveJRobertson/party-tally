@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>TV scoreboard | Party Tally</title>
+<link rel="icon" href="/icons/icon-192.png">
+<!-- Runs on old TV browsers. Chrome 63 only: no optional chaining, clamp(), min(), inset or flex gap. -->
+<style>
+@font-face { font-family: "Bowlby One"; src: url(/fonts/bowlby-one.woff2) format("woff2"); }
+@font-face { font-family: "Atkinson"; src: url(/fonts/atkinson.woff2) format("woff2"); font-weight: 200 800; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+html { font-size: 2.2vh; background: #14503f; }
+body { overflow: hidden; color: #f3faf6; font: 1.4rem/1.35 "Atkinson", sans-serif; }
+h1 { margin: 0; font: 400 4.2rem/1.05 "Bowlby One", sans-serif; }
+p { margin: 0; }
+[hidden] { display: none !important; }
+button, input { font: inherit; border-radius: 6px; }
+button { padding: 0.6em 1.2em; border: 0; background: #ffc53d; color: #0f2620; font-weight: 700; cursor: pointer; }
+:focus { outline: 4px solid #f3faf6; outline-offset: 4px; }
+
+#enter { max-width: 46rem; padding: 12vh 4vw; margin: 0 auto; }
+#enter p { margin: 1.5rem 0 2rem; }
+#enter label { display: block; margin-bottom: 0.6rem; font-weight: 700; }
+#enter input { width: 16rem; max-width: 100%; margin: 0 1rem 1rem 0; padding: 0.3em 0.5em; border: 0; background: #f3faf6; color: #0f2620; font: 400 3rem/1.2 "Bowlby One", sans-serif; letter-spacing: 0.1em; text-transform: uppercase; }
+#enter button { font-size: 1.6rem; vertical-align: top; margin-top: 0.4rem; }
+#enter .problem { padding: 0.8rem 1.1rem; border-radius: 6px; background: #f3faf6; color: #8a1c0c; }
+
+#board { height: 100%; }
+#head { position: absolute; top: 0; left: 0; right: 0; height: 27vh; display: flex; align-items: center; padding: 0 4vw; }
+#words { flex: 1; min-width: 0; padding-right: 3vw; }
+#title { max-height: 2.1em; overflow: hidden; }
+#subtitle { margin-top: 0.8rem; font-size: 1.9rem; }
+#join { display: flex; align-items: center; text-align: right; }
+#join p { font-size: 1.2rem; margin-right: 1.2rem; }
+#join strong { display: block; font: 400 2.8rem/1.2 "Bowlby One", sans-serif; letter-spacing: 0.08em; }
+#qr { display: block; width: 22vh; height: 22vh; }
+#rows { position: absolute; top: 27vh; left: 0; right: 0; bottom: 0; }
+
+.row { position: absolute; top: 0; left: 0; overflow: hidden; color: #0f2620; background: #fff; transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.tint, .fill { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.tint { opacity: 0.32; }
+.fill { transform-origin: left; transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.text { position: relative; height: 100%; display: flex; align-items: center; padding: 0 4vw; white-space: nowrap; }
+.name { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; font-weight: 700; font-size: 1em; }
+.note { flex: 1; margin-left: 1em; font-size: 0.6em; }
+.total { font: 400 1.45em/1 "Bowlby One", sans-serif; }
+.empty { padding: 3rem 4vw; font-size: 1.9rem; }
+
+/* Lobby: the code is the main thing on screen. */
+.lobby #head { width: 46vw; right: auto; height: 100%; flex-direction: column; align-items: flex-start; justify-content: center; }
+.lobby #words { flex: none; padding: 0; }
+.lobby #title { font-size: 3.4rem; white-space: nowrap; }
+.lobby #join { display: block; margin-top: 4vh; text-align: left; }
+.lobby #qr { width: 42vh; height: 42vh; }
+.lobby #join p { margin: 1.4rem 0 0; font-size: 1.5rem; }
+.lobby #join strong { font-size: 4rem; }
+.lobby #join { display: flex; flex-direction: column-reverse; align-items: flex-start; }
+.lobby #rows { top: 0; left: 46vw; }
+
+#offline { position: fixed; left: 4vw; bottom: 3vh; padding: 0.7rem 1.2rem; border: 3px solid #ffc53d; border-radius: 6px; background: #0f2620; }
+
+/* Phones and portrait screens */
+@media (max-aspect-ratio: 1/1) {
+  html { font-size: 2.6vw; }
+  #head, .lobby #head { width: auto; right: 0; height: 40vh; }
+  .lobby #head { height: 60vh; }
+  .lobby #qr { width: 26vh; height: 26vh; }
+  #qr { width: 22vw; height: 22vw; }
+  #join p span { display: none; }
+  #rows { top: 40vh; }
+  .lobby #rows { top: 60vh; left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .row, .fill { transition: none; } }
+</style>
+</head>
+<body>
+<form id="enter" hidden>
+  <h1>Party Tally</h1>
+  <p id="where">Type the four-letter code from the host’s screen to show the scores here.</p>
+  <p id="problem" class="problem" role="alert" hidden></p>
+  <label for="code">Game code</label>
+  <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+  <button>Show the scores</button>
+</form>
+
+<main id="board" hidden>
+  <div id="head">
+    <div id="words">
+      <h1 id="title"></h1>
+      <p id="subtitle"></p>
+    </div>
+    <div id="join">
+      <p><span>Scan to join, or go to<br><b id="host"></b></span> <strong id="shown"></strong></p>
+      <img id="qr" alt="QR code to join the game">
+    </div>
+  </div>
+  <div id="rows"></div>
+  <p id="offline" hidden>No connection. Trying again…</p>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var isTv = /SMART-TV|SmartTV|Web0S/.test(navigator.userAgent);
+  var code = "";
+  var version = "";
+  var rows = {};
+  var last = null;
+  var timer = 0;
+
+  if (!isTv) {
+    $("where").textContent = "On your TV, open its web browser and go to " + location.host + "/tv. Or type the four-letter code to show the scores on this screen.";
+  }
+
+  function showForm(problem) {
+    clearTimeout(timer);
+    code = "";
+    $("board").hidden = true;
+    $("enter").hidden = false;
+    $("problem").hidden = !problem;
+    $("problem").textContent = problem || "";
+    if (!problem) $("code").focus();
+  }
+
+  function open(next) {
+    code = next;
+    version = "";
+    last = null;
+    rows = {};
+    $("rows").innerHTML = "";
+    $("title").textContent = "Opening the game…";
+    $("subtitle").textContent = "";
+    $("host").textContent = location.host;
+    $("shown").textContent = code;
+    $("qr").src = "/api/games/" + code + "/qr";
+    $("enter").hidden = true;
+    $("board").hidden = false;
+    poll();
+  }
+
+  function poll() {
+    clearTimeout(timer);
+    var asked = code;
+    fetch("/api/games/" + asked + "/board?version=" + version)
+      .then(function (response) {
+        if (asked !== code) return;
+        if (response.status === 404 || (response.status === 503 && !last)) {
+          return response.json().then(function (body) { showForm(body.error); });
+        }
+        if (response.status !== 200 && response.status !== 204) throw new Error("Unexpected reply");
+        $("offline").hidden = true;
+        if (response.status === 200) return response.json().then(render);
+      })
+      .catch(function () { $("offline").hidden = false; })
+      .then(function () {
+        if (code && asked === code) timer = setTimeout(poll, 1500);
+      });
+  }
+
+  function make(row) {
+    var element = document.createElement("div");
+    element.className = "row";
+    element.innerHTML = '<div class="tint"></div><div class="fill"></div><div class="text"><span class="name"></span><span class="note"></span><span class="total"></span></div>';
+    element.querySelector(".tint").style.background = row.colour;
+    element.querySelector(".fill").style.background = row.colour;
+    $("rows").appendChild(element);
+    return element;
+  }
+
+  function render(board) {
+    last = board;
+    version = board.version;
+    $("board").className = board.phase;
+    $("title").textContent = board.title;
+    $("title").style.fontSize = board.title.length > 22 ? "3rem" : "";
+    $("subtitle").textContent = board.subtitle;
+
+    var box = $("rows").getBoundingClientRect();
+    var columns = board.rows.length > 8 && box.width > box.height ? 2 : 1;
+    var perColumn = Math.ceil(board.rows.length / columns);
+    var height = Math.min(box.height / Math.max(perColumn, 1), window.innerHeight * 0.17);
+    var width = box.width / columns;
+    var kept = {};
+
+    board.rows.forEach(function (row, i) {
+      var element = rows[row.id] || make(row);
+      kept[row.id] = element;
+      element.style.width = Math.ceil(width) + "px";
+      element.style.height = Math.ceil(height) + "px";
+      element.style.fontSize = Math.min(height * 0.42, width * 0.055) + "px";
+      element.style.transform = "translate(" + Math.floor(i / perColumn) * width + "px," + (i % perColumn) * height + "px)";
+      element.querySelector(".name").textContent = row.name;
+      element.querySelector(".note").textContent = row.note;
+      element.querySelector(".total").textContent = row.total;
+      element.querySelector(".fill").style.transform = "scaleX(" + row.progress + ")";
+    });
+    Object.keys(rows).forEach(function (id) {
+      if (!kept[id]) $("rows").removeChild(rows[id]);
+    });
+    rows = kept;
+
+    var empty = $("empty");
+    if (!board.rows.length && !empty) {
+      empty = document.createElement("p");
+      empty.id = "empty";
+      empty.className = "empty";
+      empty.textContent = "Players appear here as they join.";
+      $("rows").appendChild(empty);
+    } else if (board.rows.length && empty) {
+      $("rows").removeChild(empty);
+    }
+  }
+
+  function fillScreen() {
+    var page = document.documentElement;
+    var request = page.requestFullscreen || page.webkitRequestFullscreen;
+    if (!request || document.fullscreenElement || document.webkitFullscreenElement) return;
+    try {
+      var result = request.call(page);
+      if (result && result.catch) result.catch(function () {});
+    } catch (error) {}
+  }
+
+  $("code").addEventListener("input", function () {
+    this.value = this.value.replace(/[^a-z]/gi, "").toUpperCase();
+  });
+  $("enter").addEventListener("submit", function (event) {
+    event.preventDefault();
+    var typed = $("code").value;
+    if (!/^[A-Z]{4}$/.test(typed)) return showForm("Codes are four letters, like BKTM.");
+    $("code").blur();
+    history.replaceState(null, "", "/tv/" + typed);
+    fillScreen();
+    open(typed);
+  });
+  // Pressing OK on the remote hides the browser's own bars.
+  $("board").addEventListener("click", fillScreen);
+  window.addEventListener("resize", function () { if (last && code) render(last); });
+
+  // Newer TVs can be told to stay on. Older ones ignore this.
+  function stayOn() {
+    if (navigator.wakeLock && document.visibilityState === "visible") {
+      navigator.wakeLock.request("screen").catch(function () {});
+    }
+  }
+  document.addEventListener("visibilitychange", stayOn);
+  stayOn();
+
+  var match = /^\/tv\/([a-z]{4})\/?$/i.exec(location.pathname);
+  if (match) open(match[1].toUpperCase());
+  else showForm("");
+})();
+</script>
+</body>
+</html>

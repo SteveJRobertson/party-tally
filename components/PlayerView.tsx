@@ -3,8 +3,9 @@
 import { useState } from "react";
 import type { Send } from "@/lib/client";
 import { totalFor, type PublicGame, type PublicPlayer } from "@/lib/game";
+import { colourOf } from "@/lib/palette";
 import { describeRules, joinNames } from "@/lib/text";
-import { Band, colourOf } from "./Band";
+import { Band } from "./Band";
 import { NameForm } from "./NameForm";
 import { Results, Standings } from "./Results";
 import { Rounds } from "./Rounds";

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { standings, type PublicGame } from "@/lib/game";
-import { joinNames } from "@/lib/text";
+import { joinNames, ordinal } from "@/lib/text";
 import { Band } from "./Band";
 import { Rounds } from "./Rounds";
 
@@ -20,11 +20,6 @@ export function Standings({ game, skip }: { game: PublicGame; skip?: string }) {
         ))}
     </ol>
   );
-}
-
-function ordinal(n: number) {
-  const suffix = { one: "st", two: "nd", few: "rd", other: "th" } as Record<string, string>;
-  return `${n}${suffix[new Intl.PluralRules("en", { type: "ordinal" }).select(n)]}`;
 }
 
 export function Results({ game, children }: { game: PublicGame; children?: ReactNode }) {

@@ -73,6 +73,10 @@ export function Home() {
           <Link href={`/g/${last}`}>Go back to game {last}</Link>
         </p>
       )}
+      <p className="resume">
+        {/* A plain link: the TV page isn't part of the main app. */}
+        <a href="/tv">Show the scores on a TV</a>
+      </p>
       <InstallApp />
     </main>
   );
