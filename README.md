@@ -12,6 +12,12 @@ Keep score for party games. The host sets up the game, and everyone else scans a
 
 The browser that creates a game is its host. Games are deleted 48 hours after the last change.
 
+## Install it as an app
+
+Party Tally is a progressive web app. In Chrome or Edge, use **Install the app** on the start page. On iPhone and iPad, use Share, then **Add to Home Screen**.
+
+It needs a connection to keep score. Opened offline, it shows a page saying so. On iPhone, the installed app and Safari keep separate storage, so host a game from the one you created it in.
+
 ## Deploy to Vercel
 
 1. In Vercel, choose **Add New > Project** and import this repository. The default settings work.

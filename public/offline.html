@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14503f">
+<title>No connection | Party Tally</title>
+<style>
+body { margin: 0; padding: 3rem 1.25rem; background: #14503f; color: #f3faf6; font: 1.0625rem/1.45 system-ui, sans-serif; }
+main { max-width: 34rem; margin: 0 auto; }
+h1 { font-size: 2rem; line-height: 1.1; }
+button { min-height: 3rem; padding: 0.7rem 1.25rem; border: 0; border-radius: 6px; background: #ffc53d; color: #0f2620; font: inherit; font-weight: 700; }
+button:focus-visible { outline: 3px solid #f3faf6; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<main>
+<h1>No connection</h1>
+<p>Party Tally needs the internet to share scores between phones. Your game is safe, and will be here when you’re back online.</p>
+<button type="button" onclick="location.reload()">Try again</button>
+</main>
+<script>
+// Phones can report being online before the network works, so check for a real reply.
+setInterval(() => {
+  fetch("/manifest.webmanifest", { method: "HEAD", cache: "no-store" }).then((r) => r.ok && location.reload(), () => {});
+}, 3000);
+</script>
+</body>
+</html>

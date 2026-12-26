@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createGame, lastGame } from "@/lib/client";
+import { InstallApp } from "./InstallApp";
 import { defaultDraft, SettingsFields, toSettings } from "./SettingsFields";
 
 export function Home() {
@@ -72,6 +73,7 @@ export function Home() {
           <Link href={`/g/${last}`}>Go back to game {last}</Link>
         </p>
       )}
+      <InstallApp />
     </main>
   );
 }

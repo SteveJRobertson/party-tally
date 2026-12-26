@@ -37,6 +37,9 @@ export function GameScreen({ code, joinUrl }: { code: string; joinUrl: string })
       ) : (
         <JoinView game={game} send={send} />
       )}
+      <p className="column home-link">
+        <Link href="/">Start page</Link>
+      </p>
       {(error || offline) && (
         <div className="notice" role="alert">
           <p>{error ?? "No connection. Scores will catch up when you’re back online."}</p>
